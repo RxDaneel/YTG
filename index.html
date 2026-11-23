@@ -470,7 +470,7 @@ select.pick{background:var(--raised);border:0;border-radius:8px;padding:6px 8px;
 <header>
   <button id="qbar" data-act="qinfo" aria-label="Unità usate oggi"><i id="qfill"></i></button>
   <h1><button class="logo" id="logo" aria-label="YTG, vai alla Home"><svg viewBox="0 0 40 24" aria-hidden="true"><path d="M5 4.2v15.6L18.6 12z" fill="currentColor" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round"/><rect x="24" y="10.2" width="12" height="3.6" rx="1.8" fill="currentColor"/></svg></button><span id="hTitle"></span></h1>
-  <form id="sForm" class="hsearch" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><textarea id="sIn" rows="1" inputmode="search" enterkeyhint="search" placeholder="Cerca" autocomplete="off" autocorrect="on" spellcheck="true" aria-label="Cerca su YouTube"></textarea><button type="button" id="sClear" aria-label="Cancella il testo" hidden><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg></button></form>
+  <form id="sForm" class="hsearch" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><textarea id="sIn" rows="1" inputmode="search" enterkeyhint="search" placeholder="Cerca" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Cerca su YouTube"></textarea><button type="button" id="sClear" aria-label="Cancella il testo" hidden><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg></button></form>
   <button type="button" id="sCancel">Annulla</button>
   <button class="icon-btn" id="btnBell" aria-label="Notifiche"><svg viewBox="0 0 24 24"><path d="M6 9a6 6 0 1 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span class="badge" id="bellBadge" hidden></span></button>
   <button class="icon-btn" id="btnRefresh" aria-label="Aggiorna"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
@@ -1928,7 +1928,7 @@ function correctQuery(q){
   const out = q.split(/(\s+)/).map(p => /\s/.test(p) ? p : fixWord(p)).join("");
   return normTxt(out) !== normTxt(q) ? out : null;
 }
-let sOrig = "";                       // quello che avevi scritto, se l'ho corretto
+let sOrig = "";                       // correzione suggerita ("Forse cercavi"), non applicata
 /* ---------- ordine dei risultati ----------
    YouTube li restituisce per "pertinenza" (che premia i video popolari, spesso vecchi). Qui, gratis:
    1) quelli che non contengono abbastanza parole della ricerca vanno in fondo; 2) video in altre lingue tolti;
@@ -2007,7 +2007,7 @@ function doSearch(q, noFix){
   // tra virgolette = esattamente così (niente correzione); anche le virgolette "curve" della tastiera iPhone
   const qm = q.match(/^["“”«»'‘’](.+?)["“”«»'‘’]?$/);
   if (qm) { q = qm[1].trim(); noFix = true; if (!q) return; }
-  if (!noFix && S.opt.searchFix !== false) { const f = correctQuery(q); sOrig = f ? q : ""; if (f) { q = f; const i = $("#sIn"); if (i) i.value = f; } } else sOrig = "";
+  sOrig = !noFix && S.opt.searchFix !== false ? (correctQuery(q) || "") : "";   // cerco sempre il testo scritto; la correzione è solo un suggerimento
   if (q !== searchQ) { sRange = ""; sRangeYT = ""; }
   searchQ = q; statSearch(q);
   addSearchHist(searchQ);
@@ -2343,8 +2343,7 @@ function renderSearch(){
   if (!searchQ && !searchBusy) { r.innerHTML = paste + `<div class="empty"><p>Cerca su tutto YouTube (100 unità a ricerca; la stessa ricerca entro 24 ore è gratis).<br>Se incolli qui il link di un video, si apre direttamente.</p></div>`; return; }
   const ytBtn = `<div style="padding:12px 16px 16px">${quotaOut() ? `<div class="help" style="padding:0">Unità finite per oggi: cerco solo tra i video già noti.</div>` : `<button class="btn" data-act="searchYT">Riprova su YouTube</button>`}</div>`;
   // ricerca corretta: subito sotto la barra, la ricerca originale da toccare
-  const origRow = sOrig ? `<div class="shist" style="padding:2px 0 4px;border-bottom:1px solid var(--line)"><div class="help" style="padding:8px 16px 0">Risultati per <b>${esc(searchQ)}</b></div>
-    <div class="hitem"><button class="hq" data-act="searchOrig">${ICON_SEARCH}<span>Cerca invece <b>${esc(sOrig)}</b></span><small>come l'hai scritto</small></button></div></div>` : "";
+  const origRow = sOrig ? `<div class="shist" style="padding:2px 0 4px;border-bottom:1px solid var(--line)"><div class="hitem"><button class="hq" data-act="searchOrig">${ICON_SEARCH}<span>Forse cercavi <b>${esc(sOrig)}</b></span></button></div></div>` : "";
   const real0 = r; const rr = { set innerHTML(h){ real0.innerHTML = origRow + h; } };
   if (searchBusy) rr.innerHTML = `<div class="empty"><p>Cerco “${esc(searchQ)}” su YouTube…</p></div>`;
   else if (searchLocal && !searchRes) rr.innerHTML = (searchErr ? `<div class="status err" style="padding:12px 16px 0">Errore: ${esc(searchErr)}</div>` : "") + ytBtn + (searchLocal.length
@@ -2491,7 +2490,7 @@ function renderSettings(){
         <select class="pick" id="o_browser">${Object.entries(BROWSERS).map(([k, n]) => `<option value="${esc(k)}" ${k === (o.browser || "") ? "selected" : ""}>${n}</option>`).join("")}</select></label>
       <label class="toggle"><div>Schermo intero di iOS<small>Accesa: il pulsante di schermo intero del lettore YouTube apre il lettore di sistema di iPhone (doppia barra del volume). Spenta: schermo intero di YTG con il pulsante ⛶ in alto nel player.</small></div><input type="checkbox" class="switch" id="o_ytfs" ${S.opt.ytFs ? "checked" : ""}></label>
       <label class="toggle"><div>Anteprima automatica<small>Il video fermo sullo schermo parte muto nella miniatura (usa dati)</small></div><input type="checkbox" class="switch" id="o_prev" ${o.inlinePrev !== false ? "checked" : ""}></label>
-      <label class="toggle"><div>Correggi gli errori nella ricerca<small>Se spento cerca sempre esattamente quello che scrivi. Anche acceso, scrivendo tra virgolette ("così") la ricerca non viene corretta.</small></div><input type="checkbox" class="switch" id="o_sfix" ${o.searchFix !== false ? "checked" : ""}></label>
+      <label class="toggle"><div>Suggerisci correzioni nella ricerca<small>La ricerca usa sempre il testo come l'hai scritto. Se sembra esserci un errore di battitura, sopra i risultati compare "Forse cercavi…".</small></div><input type="checkbox" class="switch" id="o_sfix" ${o.searchFix !== false ? "checked" : ""}></label>
       <label class="toggle"><div>Nascondi video già visti<small>Quelli che hai aperto da qui</small></div><input type="checkbox" class="switch" id="o_hide" ${o.hideWatched ? "checked" : ""}></label>
       <label class="toggle"><div>Video per canale<small>Quanti video recenti tenere per ogni iscrizione</small></div>
         <select class="pick" id="o_n">${[5,8,15,25].map(n => `<option ${n === o.perChannel ? "selected" : ""}>${n}</option>`).join("")}</select></label>
@@ -4817,7 +4816,7 @@ $("#nClose").onclick = () => closeSheet("#notifs");
 /* ---------- aggiornamenti automatici dell'app ----------
    GitHub Pages e Safari tengono in memoria la versione vecchia per qualche minuto:
    se version.json dice che ne esiste una più nuova, la scarico e ricarico la pagina. */
-const BUILD = "20261116210225";
+const BUILD = "20261123082812";
 async function checkUpdate(){
   try {
     const r = await fetch("version.json?t=" + Date.now(), { cache: "no-store" });
