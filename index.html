@@ -448,6 +448,10 @@ select.pick{background:var(--raised);border:0;border-radius:8px;padding:6px 8px;
   #sGo:hover{background:var(--line)}
   #sClear{margin-right:0}
   #btnBell{margin-left:auto}
+  /* su computer le ricerche recenti e i suggerimenti compaiono in un menu sotto la barra, senza togliere la pagina */
+  #sDrop{position:absolute;left:50%;top:54px;transform:translateX(-50%);width:min(640px,calc(100vw - 520px));max-height:min(70vh,560px);overflow-y:auto;
+    background:var(--bg);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.35);padding:6px 0;z-index:3}
+  #sDrop:empty{display:none}
   .icon-btn:hover{background:var(--surface)}
   main{grid-area:main}
   nav{grid-area:nav;flex-direction:column;justify-content:flex-start;gap:0;border-top:0;padding:4px 12px 16px;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin}
@@ -474,7 +478,6 @@ select.pick{background:var(--raised);border:0;border-radius:8px;padding:6px 8px;
   nav button:hover{background:var(--surface)}
   nav button.navdesk{display:flex}
   nav button[aria-current="true"]{background:var(--surface)}
-  .hsearch{max-width:620px;margin-left:auto;margin-right:auto}
   header.searching h1,header.searching .icon-btn{display:revert}
   header.searching #sCancel{display:none}
   .view{max-width:none;padding:0 20px}
@@ -509,6 +512,7 @@ select.pick{background:var(--raised);border:0;border-radius:8px;padding:6px 8px;
   <button class="icon-btn" id="btnMenu" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></svg></button>
   <h1><button class="logo" id="logo" aria-label="YTG, vai alla Home"><svg viewBox="0 0 40 24" aria-hidden="true"><path d="M5 4.2v15.6L18.6 12z" fill="currentColor" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round"/><rect x="24" y="10.2" width="12" height="3.6" rx="1.8" fill="currentColor"/></svg><span class="brand">YTG</span></button><span id="hTitle"></span></h1>
   <form id="sForm" class="hsearch" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><textarea id="sIn" rows="1" inputmode="search" enterkeyhint="search" placeholder="Cerca" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Cerca su YouTube"></textarea><button type="button" id="sClear" aria-label="Cancella il testo" hidden><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg></button><button type="submit" id="sGo" aria-label="Cerca"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button></form>
+  <div id="sDrop" hidden></div>
   <button type="button" id="sCancel">Annulla</button>
   <button class="icon-btn" id="btnBell" aria-label="Notifiche"><svg viewBox="0 0 24 24"><path d="M6 9a6 6 0 1 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span class="badge" id="bellBadge" hidden></span></button>
   <button class="icon-btn" id="btnRefresh" aria-label="Aggiorna"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
@@ -610,6 +614,7 @@ select.pick{background:var(--raised);border:0;border-radius:8px;padding:6px 8px;
 "use strict";
 const API = "https://www.googleapis.com/youtube/v3/";
 const LS = "ytg.v1";
+const isDesk = () => matchMedia("(min-width:900px)").matches;
 
 /* ---------- stato ---------- */
 const DEF_OPT = { inlinePrev: true, hideWatched: false, perChannel: 8, showHome: true, region: "IT", homeSearch: true };
@@ -2053,6 +2058,7 @@ function doSearch(q, noFix){
   const y = ytTarget(q.match(URL_RE)?.[0] || "");            // un link di YouTube: apro direttamente il video o il canale
   if (y) { const i = $("#sIn"); if (i) i.value = ""; nextSrc = "link"; return openYtLink(y); }
   // tra virgolette = esattamente così (niente correzione); anche le virgolette "curve" della tastiera iPhone
+  if (tab !== "vSearch") go("vSearch");
   const qm = q.match(/^["“”«»'‘’](.+?)["“”«»'‘’]?$/);
   if (qm) { q = qm[1].trim(); noFix = true; if (!q) return; }
   sOrig = !noFix && S.opt.searchFix !== false ? (correctQuery(q) || "") : "";   // cerco sempre il testo scritto; la correzione è solo un suggerimento
@@ -2273,6 +2279,7 @@ function renderSubs(){
 
 /* ---------- cronologia delle ricerche ---------- */
 let sFocus = false;
+window.sFocusPage = () => sFocus && !isDesk();      // su computer le ricerche recenti stanno nel menu sotto la barra, non nella pagina
 /* la barra in alto: toccandola si apre la pagina Cerca con le ricerche recenti */
 (() => {
   const inp = document.getElementById("sIn");
@@ -2280,6 +2287,7 @@ let sFocus = false;
   document.getElementById("sCancel").addEventListener("click", () => { inp.blur(); hdr.classList.remove("searching"); });
   inp.addEventListener("focus", () => {
     sFocus = true; hdr.classList.add("searching"); setTimeout(grow, 0);
+    if (isDesk()) { if (tab === "vSearch" && !inp.value && searchQ) { inp.value = searchQ; setTimeout(() => inp.select?.(), 0); } return renderDrop(); }
     if (tab !== "vSearch") { go("vSearch"); inp.value = searchQ; if (searchQ) setTimeout(() => inp.select?.(), 0); }
     renderSearch();
   });
@@ -2288,14 +2296,17 @@ let sFocus = false;
   inp.addEventListener("input", () => {
     if (/\n/.test(inp.value)) inp.value = inp.value.replace(/\s*\n\s*/g, " ");   // niente a capo (es. testo incollato)
     grow(); syncClr();
-    clearTimeout(inp._t); inp._t = setTimeout(() => { if (sFocus && tab === "vSearch") renderSearch(); }, 120);
+    clearTimeout(inp._t); inp._t = setTimeout(() => { if (sFocus && isDesk()) renderDrop(); else if (sFocus && tab === "vSearch") renderSearch(); }, 120);
   });
   inp.addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); document.getElementById("sForm").requestSubmit(); } });
   // la × svuota la barra e lascia la tastiera aperta per scrivere subito
   clr.addEventListener("pointerdown", e => e.preventDefault());
-  clr.addEventListener("click", () => { inp.value = ""; syncClr(); inp.focus(); sFocus = true; if (tab === "vSearch") renderSearch(); else go("vSearch"); });
+  clr.addEventListener("click", () => { inp.value = ""; syncClr(); inp.focus(); sFocus = true; if (isDesk()) renderDrop(); else if (tab === "vSearch") renderSearch(); else go("vSearch"); });
+  const drop = document.getElementById("sDrop");
+  drop.addEventListener("pointerdown", e => { if (!e.target.closest("[data-act=histClear]")) e.preventDefault(); });   // la barra resta attiva mentre scegli
+  inp.addEventListener("keydown", e => { if (e.key === "Escape") inp.blur(); });
   setInterval(syncClr, 500);                                 // anche quando il testo cambia da codice
-  inp.addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== inp) { sFocus = false; hdr.classList.remove("searching"); grow(); inp.scrollTop = 0; if (tab === "vSearch") renderSearch(); } }, 250));
+  inp.addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== inp) { sFocus = false; hdr.classList.remove("searching"); grow(); inp.scrollTop = 0; renderDrop(); if (tab === "vSearch") renderSearch(); } }, 250));
 })();
 function addSearchHist(q){
   S.sHist = [q].concat((S.sHist || []).filter(x => x.toLowerCase() !== q.toLowerCase())).slice(0, 30); save();
@@ -2375,7 +2386,20 @@ function histHTML(filter){
       <button class="hx" data-hx="${esc(q)}" aria-label="Togli dalla cronologia"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`).join("")}
     ${f ? "" : `<button class="more" data-act="histClear" style="padding:12px 16px">Cancella cronologia delle ricerche</button>`}</div>`;
 }
+const PASTE_ROW = `<button class="more" data-act="pasteLink" style="display:flex;align-items:center;gap:10px;padding:12px 16px 4px"><svg viewBox="0 0 24 24" width="18" height="18" style="stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>Apri un link di YouTube copiato</button>`;
+function renderDrop(){
+  const d = $("#sDrop"); if (!d) return;
+  if (!(sFocus && isDesk())) { d.hidden = true; d.innerHTML = ""; return; }
+  const raw = $("#sIn").value || "", typed = raw.trim();
+  const sug = typed.length > 2 && S.opt.searchFix !== false && !/^["“”«»'‘’]/.test(typed) ? correctQuery(typed) : null;
+  const sugRow = sug ? `<div class="hitem"><button class="hq" data-hq="${esc(sug)}" data-hqfix="1"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Forse cercavi: <b>${esc(sug)}</b></span></button></div>` : "";
+  const h = (typed ? "" : PASTE_ROW) + sugRow + (typed ? suggestHTML(typed) : "") + histHTML(raw);
+  if (d._h !== h) { d._h = h; d.innerHTML = h; }
+  d.hidden = !h;
+}
 function renderSearch(){
+  renderDrop();
+  const sFocus = window.sFocusPage();
   const v = $("#vSearch");
   if (!v.querySelector("#sRes")) v.innerHTML = `<div id="sRes"></div>`;
   const real = $("#sRes");
@@ -4520,7 +4544,6 @@ function rerender(){
   pvSchedule();
 }
 /* ---------- menu laterale su computer: canali più guardati, punto blu se hanno video nuovi non visti ---------- */
-const isDesk = () => matchMedia("(min-width:900px)").matches;
 let NAV_ALL = false, navSig = "";
 function renderNavSubs(force){
   const box = $("#navSubs"); if (!box || !isDesk()) return;
@@ -4894,7 +4917,7 @@ $("#nClose").onclick = () => closeSheet("#notifs");
 /* ---------- aggiornamenti automatici dell'app ----------
    GitHub Pages e Safari tengono in memoria la versione vecchia per qualche minuto:
    se version.json dice che ne esiste una più nuova, la scarico e ricarico la pagina. */
-const BUILD = "20261230110007";
+const BUILD = "20261230110227";
 async function checkUpdate(){
   try {
     const r = await fetch("version.json?t=" + Date.now(), { cache: "no-store" });
