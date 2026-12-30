@@ -556,7 +556,7 @@ select.pick{background:var(--raised);border:0;border-radius:8px;padding:6px 8px;
      la fascia dell'ora e della batteria resta coperta e non ci passa sotto il video */
   #player .pmain{display:contents}
   :root:not(.pfs):not(.land):not(.full) #player.open::before{content:"";position:fixed;left:0;right:0;top:0;height:var(--top);background:var(--bg);z-index:4}
-  :root:not(.pfs):not(.land):not(.full) #player .pwrap{position:sticky;top:52px;z-index:3}
+  :root:not(.pfs):not(.land):not(.full) #player .pwrap{position:sticky;top:52px;z-index:3;box-shadow:0 12px 0 var(--bg)}
   /* schede dei video in riquadri arrotondati */
   .cwrap{background:var(--surface);border-radius:0 0 24px 24px;margin:0 0 14px;overflow:hidden}
   .cwrap>.card{padding:0 0 16px}
@@ -5040,7 +5040,7 @@ $("#nClose").onclick = () => closeSheet("#notifs");
 /* ---------- aggiornamenti automatici dell'app ----------
    GitHub Pages e Safari tengono in memoria la versione vecchia per qualche minuto:
    se version.json dice che ne esiste una più nuova, la scarico e ricarico la pagina. */
-const BUILD = "20261230181432";
+const BUILD = "20261230181649";
 async function checkUpdate(){
   try {
     const r = await fetch("version.json?t=" + Date.now(), { cache: "no-store" });
