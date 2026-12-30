@@ -65,6 +65,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 body{display:flex;flex-direction:column;position:fixed;top:var(--appTop,0px);left:0;right:0;height:var(--appH,100%)}
 /* scrivendo in un campo dentro la pagina (es. Impostazioni) l'app segue lo spazio sopra la tastiera e la barra in basso si nasconde */
 .kbd nav{display:none}
+
 button,input,select,textarea{font:inherit;color:inherit}
 /* niente zoom: iPhone ingrandisce la pagina se un campo di testo ha caratteri sotto i 16px */
 html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
@@ -270,6 +271,7 @@ select.pick{background:var(--raised);border:0;border-radius:8px;padding:6px 8px;
 .pinfo>*{min-width:0;max-width:100%}
 .pinfo h2{font:700 20px/1.3 var(--serif);margin:0 0 8px;text-wrap:balance}
 .vchn{display:none}
+.sub .ss{display:none}
 .pside{padding:0 16px}
 .chan{display:flex;align-items:center;gap:10px;margin:10px 0;font-size:13px}
 .chan .avatar{width:28px;height:28px}
@@ -489,6 +491,7 @@ select.pick{background:var(--raised);border:0;border-radius:8px;padding:6px 8px;
   #sRes>:not(.card):not(.cwrap){grid-column:1/-1}
   :root[data-cols] #vHome,:root[data-cols] #vSubs,:root[data-cols] #sRes{grid-template-columns:repeat(var(--cols),minmax(0,1fr));column-gap:22px}
   .deskonly{display:block}
+  .cacts{display:none}
   #vMe,#vSettings,#vChannels{max-width:900px;margin:0 auto}
   .thumb{border-radius:12px}
   .card .meta,.cwrap .meta{padding-left:0;padding-right:36px}
@@ -539,6 +542,36 @@ select.pick{background:var(--raised);border:0;border-radius:8px;padding:6px 8px;
 #edge{position:fixed;left:0;top:0;bottom:0;width:16px;z-index:9999;touch-action:none}
 .sheet.dragging{box-shadow:-10px 0 30px rgba(0,0,0,.45)}
 @media (prefers-reduced-motion:reduce){.sheet{transition:none}.spin svg{animation:none}}
+/* ---------- telefono: aspetto come l'app di YouTube ---------- */
+@media (max-width:899px){
+  /* barra in basso a pillola, staccata dal bordo, effetto vetro di iOS */
+  nav{position:fixed;left:14px;right:14px;bottom:max(calc(var(--bot) - 12px),10px);height:64px;padding:6px;gap:4px;border:0;border-radius:32px;
+    background:color-mix(in srgb,var(--bg) 52%,transparent);-webkit-backdrop-filter:blur(22px) saturate(1.8);backdrop-filter:blur(22px) saturate(1.8);
+    box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 22%,transparent),inset 0 0 0 1px color-mix(in srgb,var(--fg) 12%,transparent),0 10px 34px rgba(0,0,0,.32)}
+  nav button{height:52px;border-radius:26px;gap:2px;font-size:10.5px;color:var(--fg);transition:background .2s}
+  nav button[aria-current="true"]{background:color-mix(in srgb,var(--fg) 13%,transparent)}
+  main{padding-bottom:calc(var(--bot) + 96px)}
+  .toast{bottom:calc(var(--bot) + 84px)}
+  /* schede dei video in riquadri arrotondati */
+  .cwrap{background:var(--surface);border-radius:0 0 24px 24px;margin:0 0 14px;overflow:hidden}
+  .cwrap>.card{padding:0 0 16px}
+  .cwrap .meta{display:grid;grid-template-columns:40px minmax(0,1fr);grid-template-areas:"t t" "a s";column-gap:12px;row-gap:12px;padding:14px 18px 0}
+  .cwrap .meta>div{display:contents}
+  .cwrap .meta .title{grid-area:t;font-size:17.5px;font-weight:500;line-height:1.32;-webkit-line-clamp:2;padding-right:4px}
+  .cwrap .meta .avatar{grid-area:a;width:40px;height:40px;align-self:center}
+  .cwrap .meta .sub{grid-area:s;align-self:center;font-size:13.5px;padding-right:172px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .cwrap .sub .sc{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cwrap .sub .sx,.cwrap .sub .sr{display:none}
+  .cwrap .sub .ss{display:inline!important;white-space:pre}
+  .cacts{position:absolute;right:52px;bottom:16px;height:40px;display:flex;align-items:center;gap:2px}
+  .ca{width:42px;height:40px;border:0;background:none;border-radius:50%;display:grid;place-items:center;color:var(--fg)}
+  .ca svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .ca.on svg{fill:currentColor}
+  .ca:active,.cdots:active{background:var(--raised)}
+  .cwrap .cdots{right:8px;bottom:16px;height:40px;width:42px}
+  .cwrap .cdots svg{transform:rotate(90deg)}
+  .group{padding-top:14px}
+}
 </style>
 </head>
 <body>
@@ -2201,9 +2234,32 @@ function progBar(id){
   const p = S.pos?.[id]; if (!p || !p.d) return "";
   return `<div class="vprog"><i style="width:${p.done ? 100 : Math.max(3, Math.min(100, p.t / p.d * 100)).toFixed(1)}%"></i></div>`;
 }
+/* riga di azioni sotto la scheda, solo sul telefono (come nell'app di YouTube): Mi piace, commenti, Guarda più tardi */
+const CA_LIKE = '<svg viewBox="0 0 24 24"><path d="M7 10v11H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm0 0 4-7a2.5 2.5 0 0 1 2.6 3L13 10h6a2 2 0 0 1 2 2.3l-1.2 7A2 2 0 0 1 17.8 21H7"/></svg>';
+const CA_CMT = '<svg viewBox="0 0 24 24"><path d="M5 4.5h14a1.5 1.5 0 0 1 1.5 1.5v10a1.5 1.5 0 0 1-1.5 1.5h-7l-4.5 3.5v-3.5H5A1.5 1.5 0 0 1 3.5 16V6A1.5 1.5 0 0 1 5 4.5z"/><path d="M8 9h8M8 12.5h5"/></svg>';
+const CA_SAVE = '<svg viewBox="0 0 24 24"><path d="M6.5 3.5h11v17l-5.5-4-5.5 4z"/></svg>';
+const cardActs = x => `<div class="cacts">
+  <button class="ca${(S.likedIds || []).includes(x.id) ? " on" : ""}" data-cl="${esc(x.id)}" aria-label="Mi piace">${CA_LIKE}</button>
+  <button class="ca" data-cc="${esc(x.id)}" aria-label="Commenti">${CA_CMT}</button>
+  <button class="ca${inLater(x.id) ? " on" : ""}" data-clt="${esc(x.id)}" aria-label="Guarda più tardi">${CA_SAVE}</button></div>`;
+async function likeCard(id, btn){
+  const v = CACHE.get(id); if (!v) return;
+  if (!tokenOk()) return toast("Accedi con Google per mettere Mi piace");
+  const on = !(S.likedIds || []).includes(id);
+  btn?.classList.toggle("on", on);
+  try {
+    spend("videos/rate", "POST");
+    let r = await fetch(API + "videos/rate?" + new URLSearchParams({ id, rating: on ? "like" : "none" }), { method: "POST", headers: { Authorization: "Bearer " + S.token } });
+    if (!r.ok) throw new Error("Errore " + r.status);
+    S.likedIds = (S.likedIds || []).filter(x => x !== id); if (on) { S.likedIds.unshift(id); S.likes = [{ cat: v.cat, ch: v.ch, tags: v.tags || [] }].concat(S.likes).slice(0, 80); }
+    save(); toast(on ? "Ti piace" : "Mi piace tolto");
+  } catch (e) { btn?.classList.toggle("on", !on); toast("Non riuscito: " + e.message); }
+}
 function card(x, menu){
-  const bits = [esc(x.chTitle), x.views ? views(x.views) : "", ago(x.at)].filter(Boolean).join(" · ");
-  if (menu === true) return `<div class="cwrap">${card(x)}<button class="cdots" data-cm="${esc(x.id)}" aria-label="Altre azioni"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="19" r="1.4"/></svg></button></div>`;
+  const rest = [x.views ? views(x.views) : "", ago(x.at)].filter(Boolean).join(" · ");
+  const short = [x.views ? "▷ " + num(x.views) : "", ago(x.at)].filter(Boolean).join("  ");
+  const bits = `<span class="sc">${esc(x.chTitle)}</span>${rest ? `<span class="sx"> · </span><span class="sr">${rest}</span><span class="ss">${short}</span>` : ""}`;
+  if (menu === true) return `<div class="cwrap">${card(x)}${cardActs(x)}<button class="cdots" data-cm="${esc(x.id)}" aria-label="Altre azioni"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="19" r="1.4"/></svg></button></div>`;
   return `<button class="card${S.watched[x.id] ? " seen" : ""}" data-v="${esc(x.id)}">
     <div class="thumb"><img loading="lazy" decoding="async" src="${esc(thumbOf(x))}" alt="">
       ${x.live ? `<span class="dur live">IN DIRETTA</span>` : x.dur ? `<span class="dur">${fmtDur(x.dur)}</span>` : ""}${progBar(x.id)}</div>
@@ -2312,7 +2368,7 @@ function renderSubs(){
   for (const x of shownList) {
     const b = bucket(x.at);
     if (b !== last) { html += `<div class="group">${b}</div>`; last = b; }
-    html += card(x);
+    html += card(x, true);
   }
   if (shownList.length < list.length) html += `<div style="padding:8px 16px 20px;text-align:center"><button class="btn ghost" data-act="subsMore" style="font-size:13px;padding:8px 14px">Altri video</button></div>`;
   v.innerHTML = html; impScan();
@@ -2477,9 +2533,9 @@ function renderSearch(){
       ? `<div style="padding:10px 16px 14px"><button class="btn ghost" data-act="searchRange" style="font-size:13px;padding:8px 14px">Cerca su YouTube solo video dell'ultim${sRange === "w" ? "a settimana" : sRange === "m" ? "o mese" : "o anno"} · ${searchCached(searchQ, "p" + sRange + ":") ? "gratis" : "100 unità"}</button></div>` : "";
     const fixNote = "";
     const mine = sRange ? [] : mineForQuery(searchQ, searchRes), mineIds = new Set(mine.map(v => v.id));
-    const mineHTML = mine.length ? `<div class="group">Dai tuoi canali e da quelli consigliati</div>` + mine.map(card).join("") + `<div class="group">Tutti i risultati</div>` : "";
+    const mineHTML = mine.length ? `<div class="group">Dai tuoi canali e da quelli consigliati</div>` + mine.map(x => card(x, true)).join("") + `<div class="group">Tutti i risultati</div>` : "";
     good = good.filter(v => !mineIds.has(v.id));
-    rr.innerHTML = fixNote + searchToolbar() + channelRows() + mineHTML + (good.length ? good.map(card).join("") : `<div class="status" style="padding:12px 16px">Nessun risultato pertinente${sRange ? " in questo periodo" : ""}.</div>`) + few
+    rr.innerHTML = fixNote + searchToolbar() + channelRows() + mineHTML + (good.length ? good.map(x => card(x, true)).join("") : `<div class="status" style="padding:12px 16px">Nessun risultato pertinente${sRange ? " in questo periodo" : ""}.</div>`) + few
       + (more ? tail : (weak.length ? `<div class="group">Meno pertinenti</div>` + weak.map(card).join("") : ""));
   }
   else rr.innerHTML = `<div class="empty"><p>Cerca su tutto YouTube (100 unità a ricerca; la stessa ricerca entro 24 ore è gratis).</p></div>`;
@@ -4693,6 +4749,12 @@ document.addEventListener("click", e => {
   if (cl && cl.tagName === "BUTTON") { S.opt.cols = +cl.dataset.cols; save(); applyCols(); return renderSettings(); }
   const tp = e.target.closest("[data-theme-pick]");
   if (tp) { S.opt.theme = tp.dataset.themePick; save(); applyTheme(S.opt.theme); return renderSettings(); }
+  const ca = e.target.closest("[data-cl],[data-cc],[data-clt]");
+  if (ca) {
+    if (ca.dataset.cl) return likeCard(ca.dataset.cl, ca);
+    if (ca.dataset.clt) { const v = CACHE.get(ca.dataset.clt); toggleLater(v); return ca.classList.toggle("on", inLater(ca.dataset.clt)); }
+    if (ca.dataset.cc) { openVideo(ca.dataset.cc); return setTimeout(openComments, 350); }
+  }
   const t = e.target.closest("[data-mute],[data-cm],[data-nv],[data-unlater],[data-mypl],[data-ch],[data-close],[data-pl],[data-ctab],[data-tab],[data-v],[data-go],[data-act],[data-del],[data-replies],[data-q]"); if (!t) return;
   if (t.dataset.mute) return muteTopic(t.dataset.mute);
   if (t.dataset.cm) return cardMenu(t.dataset.cm);
@@ -4973,7 +5035,7 @@ $("#nClose").onclick = () => closeSheet("#notifs");
 /* ---------- aggiornamenti automatici dell'app ----------
    GitHub Pages e Safari tengono in memoria la versione vecchia per qualche minuto:
    se version.json dice che ne esiste una più nuova, la scarico e ricarico la pagina. */
-const BUILD = "20261230123551";
+const BUILD = "20261230181012";
 async function checkUpdate(){
   try {
     const r = await fetch("version.json?t=" + Date.now(), { cache: "no-store" });
