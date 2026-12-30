@@ -423,6 +423,7 @@ select.pick{background:var(--raised);border:0;border-radius:8px;padding:6px 8px;
    con le bande nere ai lati come nell'app di YouTube: niente zoom e niente spostamento verso destra */
 .land #player.open .pwrap{position:fixed;left:0;top:0;width:var(--vw,100vw);height:var(--vh,100vh);overflow:hidden;background:#000}
 .land #player.open .frame{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;max-width:none;transform:none}
+#navInd{display:none}
 #ptr{display:none!important;position:fixed;left:50%;top:calc(var(--top) + 58px);z-index:15;width:38px;height:38px;margin-left:-19px;border-radius:50%;
   background:var(--surface);box-shadow:0 2px 10px rgba(0,0,0,.3);display:grid;place-items:center;opacity:0;transform:translateY(-50px);pointer-events:none}
 #ptr svg{width:20px;height:20px;stroke:var(--accent);fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
@@ -550,7 +551,11 @@ select.pick{background:var(--raised);border:0;border-radius:8px;padding:6px 8px;
     box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 22%,transparent),inset 0 0 0 1px color-mix(in srgb,var(--fg) 12%,transparent),0 10px 34px rgba(0,0,0,.32)}
   nav button{height:40px;border-radius:20px;gap:0;font-size:9px;color:var(--fg);transition:background .2s}
   nav button svg{width:19px;height:19px}
-  nav button[aria-current="true"]{background:color-mix(in srgb,var(--fg) 13%,transparent)}
+  /* la pillola grigia scorre sotto il tasto scelto */
+  #navInd{display:block;position:absolute;left:0;top:4px;height:40px;width:0;border-radius:20px;background:color-mix(in srgb,var(--fg) 13%,transparent);
+    transition:transform .38s cubic-bezier(.3,1.25,.5,1),width .38s cubic-bezier(.3,1.25,.5,1);pointer-events:none}
+  #navInd.still{transition:none}
+  nav button{position:relative;z-index:1}
   main{padding-bottom:calc(var(--bot) + 76px)}
   .toast{bottom:calc(var(--bot) + 72px)}
   /* pagina del video: il player resta fermo in alto mentre sotto scorrono informazioni e video simili, come nell'app di YouTube;
@@ -604,7 +609,7 @@ select.pick{background:var(--raised);border:0;border-radius:8px;padding:6px 8px;
   <section class="view" id="vMe" hidden></section>
 </main>
 
-<nav id="nav">
+<nav id="nav"><i id="navInd" aria-hidden="true"></i>
   <button data-tab="vHome" id="navHome"><svg viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z"/></svg>Home</button>
   <button data-tab="vSubs"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="3"/><path d="M7 3.5h10M5 5.2h14"/><path d="m10.5 11 4 2.5-4 2.5z"/></svg>Iscrizioni</button>
   <div class="navdesk navsep"></div>
@@ -4684,6 +4689,14 @@ document.getElementById("btnMenu")?.addEventListener("click", () => {
 });
 addEventListener("resize", () => renderNavSubs());
 
+function moveNavInd(){
+  const ind = $("#navInd"), b = document.querySelector('nav button[aria-current="true"]');
+  if (!ind || isDesk()) return;
+  if (!b || !b.offsetWidth) { ind.style.opacity = 0; return; }
+  const first = !ind.style.width; ind.classList.toggle("still", first);
+  ind.style.opacity = 1; ind.style.width = b.offsetWidth + "px"; ind.style.transform = `translateX(${b.offsetLeft}px)`;
+}
+addEventListener("resize", () => { $("#navInd")?.classList.add("still"); moveNavInd(); });
 function go(t){
   stopPreview(); if (t !== "vSubs") GE = null;
   if (t === "vHome" && !S.opt.showHome) t = "vSubs";
@@ -4691,7 +4704,7 @@ function go(t){
   tab = t;
   document.querySelectorAll(".view").forEach(v => v.hidden = v.id !== t);
   document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-current", b.dataset.tab === t && !b.dataset.navpl));
-  renderNavSubs();
+  renderNavSubs(); moveNavInd();
   $("#navHome").hidden = !S.opt.showHome;
   $("#hTitle").textContent = LABEL(t);
   $("#btnRefresh").hidden = !(t === "vHome" || t === "vSubs" || t === "vMe");
@@ -5041,7 +5054,7 @@ $("#nClose").onclick = () => closeSheet("#notifs");
 /* ---------- aggiornamenti automatici dell'app ----------
    GitHub Pages e Safari tengono in memoria la versione vecchia per qualche minuto:
    se version.json dice che ne esiste una più nuova, la scarico e ricarico la pagina. */
-const BUILD = "20261230211645";
+const BUILD = "20261230211822";
 async function checkUpdate(){
   try {
     const r = await fetch("version.json?t=" + Date.now(), { cache: "no-store" });
