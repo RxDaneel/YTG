@@ -2299,7 +2299,7 @@ function renderHome(){
     return;
   }
   const head = S.homeMode === "foryou"
-    ? `<div class="chips" style="padding-top:10px"><button class="chip chipq" data-act="addTopic" style="padding:7px 13px">+ Interesse</button>${S.homeTags.map(t => `<span class="chip"><button class="chipq" data-q="${esc(t)}">${esc(t)}</button><button class="chipx" data-mute="${esc(t)}" aria-label="Togli ${esc(t)}">×</button></span>`).join("")}</div>`
+    ? ""   // riga degli interessi tolta dalla Home: gli interessi salvati continuano a guidare i consigli
     : `<div class="group">Di tendenza · ${esc(regionName(S.opt.region))}</div>
        <div class="help" style="padding:0 16px 12px">Metti like ai video su YouTube o guardane qualcuno qui: la Home imparerà i tuoi gusti.${S.me ? "" : " Accedi con Google per usare anche i tuoi like."}</div>`;
   const shown = list.slice(0, homeShow);
@@ -5054,7 +5054,7 @@ $("#nClose").onclick = () => closeSheet("#notifs");
 /* ---------- aggiornamenti automatici dell'app ----------
    GitHub Pages e Safari tengono in memoria la versione vecchia per qualche minuto:
    se version.json dice che ne esiste una più nuova, la scarico e ricarico la pagina. */
-const BUILD = "20261230211822";
+const BUILD = "20261230211944";
 async function checkUpdate(){
   try {
     const r = await fetch("version.json?t=" + Date.now(), { cache: "no-store" });
