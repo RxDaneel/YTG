@@ -545,13 +545,13 @@ select.pick{background:var(--raised);border:0;border-radius:8px;padding:6px 8px;
 /* ---------- telefono: aspetto come l'app di YouTube ---------- */
 @media (max-width:899px){
   /* barra in basso a pillola, staccata dal bordo, effetto vetro di iOS */
-  nav{position:fixed;left:28px;right:28px;bottom:max(calc(var(--bot) - 14px),10px);height:54px;padding:5px;gap:4px;border:0;border-radius:27px;
+  nav{position:absolute;left:40px;right:40px;bottom:max(calc(var(--bot) - 12px),10px);height:48px;padding:4px;gap:4px;border:0;border-radius:24px;
     background:color-mix(in srgb,var(--bg) 52%,transparent);-webkit-backdrop-filter:blur(22px) saturate(1.8);backdrop-filter:blur(22px) saturate(1.8);
     box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 22%,transparent),inset 0 0 0 1px color-mix(in srgb,var(--fg) 12%,transparent),0 10px 34px rgba(0,0,0,.32)}
-  nav button{height:44px;border-radius:22px;gap:1px;font-size:9.5px;color:var(--fg);transition:background .2s}
-  nav button svg{width:21px;height:21px}
+  nav button{height:40px;border-radius:20px;gap:0;font-size:9px;color:var(--fg);transition:background .2s}
+  nav button svg{width:19px;height:19px}
   nav button[aria-current="true"]{background:color-mix(in srgb,var(--fg) 13%,transparent)}
-  main{padding-bottom:calc(var(--bot) + 84px)}
+  main{padding-bottom:calc(var(--bot) + 76px)}
   .toast{bottom:calc(var(--bot) + 72px)}
   /* pagina del video: il player resta fermo in alto mentre sotto scorrono informazioni e video simili, come nell'app di YouTube;
      la fascia dell'ora e della batteria resta coperta e non ci passa sotto il video */
@@ -3373,7 +3373,9 @@ function fitApp(){
   const standalone = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
   const typing = document.activeElement?.matches?.("input,textarea");
   let hgt = Math.max(innerHeight, vv ? Math.round(vv.height) : 0);
-  if (standalone && !typing && scr > hgt && scr - hgt < 200) hgt = scr;
+  /* app aperta dalla schermata Home (anche se creata da un altro browser): occupa tutto lo schermo fino al bordo in basso.
+     In una scheda del browser lo scarto è più grande (barre di Safari) e l'altezza resta quella visibile. */
+  if (!typing && scr > hgt && scr - hgt < (standalone ? 200 : 90)) hgt = scr;
   root.style.setProperty("--appH", hgt + "px");
 }
 fitApp();
@@ -5041,7 +5043,7 @@ $("#nClose").onclick = () => closeSheet("#notifs");
 /* ---------- aggiornamenti automatici dell'app ----------
    GitHub Pages e Safari tengono in memoria la versione vecchia per qualche minuto:
    se version.json dice che ne esiste una più nuova, la scarico e ricarico la pagina. */
-const BUILD = "20261230210643";
+const BUILD = "20261230211151";
 async function checkUpdate(){
   try {
     const r = await fetch("version.json?t=" + Date.now(), { cache: "no-store" });
