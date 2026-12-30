@@ -269,6 +269,8 @@ select.pick{background:var(--raised);border:0;border-radius:8px;padding:6px 8px;
 .pinfo{padding:14px 16px;max-width:100%;overflow:hidden}
 .pinfo>*{min-width:0;max-width:100%}
 .pinfo h2{font:700 20px/1.3 var(--serif);margin:0 0 8px;text-wrap:balance}
+.vchn{display:none}
+.pside{padding:0 16px}
 .chan{display:flex;align-items:center;gap:10px;margin:10px 0;font-size:13px}
 .chan .avatar{width:28px;height:28px}
 #pInfo>.sub{font-size:12px}
@@ -493,8 +495,42 @@ select.pick{background:var(--raised);border:0;border-radius:8px;padding:6px 8px;
   .cwrap .cdots{right:-6px}
   .card:hover .title{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
   .row:hover,.hcard:hover{background:var(--surface);border-radius:10px}
-  #player>.pbar,#player>.pwrap,#player>.pinfo{max-width:1100px;margin-left:auto;margin-right:auto}
+  /* pagina del video come su YouTube: barra in alto visibile, video e commenti a sinistra, video simili a destra */
+  header{z-index:100000}
+  #player{top:56px;padding:20px 24px 40px;display:flex;gap:24px;align-items:flex-start;justify-content:center}
+  #player>.pbar{display:none}
+  .pmain{flex:1;min-width:0;max-width:1280px}
+  .pside{flex:none;width:402px;padding:0}
   #player .pwrap{border-radius:12px;overflow:hidden}
+  #player .pinfo{padding:12px 0 0}
+  #player .pinfo h2{font:700 20px/1.35 var(--font);letter-spacing:-.2px}
+  #player .ccard{display:none}
+  .pmain{max-width:min(1280px,max(640px,calc((100vh - 230px) * 16 / 9)))}
+  #player .pinfo{display:flex;flex-direction:column}
+  #player .pinfo>*{order:4}
+  #player .pinfo h2{order:0;margin-bottom:10px}
+  #player .vact{order:1;padding:0;margin:0}
+  #player .vchn{display:block;font:600 16px var(--font);cursor:pointer;margin:0 14px 0 2px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #player .vmeta{order:2;background:var(--surface);border-radius:12px;padding:12px 14px;margin:12px 0 0;font-weight:600;color:var(--fg)}
+  #player .vmeta b[data-ch]{display:none}
+  #player .vmeta:has(~ #vDesc:not([hidden])){border-radius:12px 12px 0 0;padding-bottom:4px}
+  #player #vDesc{order:3;background:var(--surface);border-radius:0 0 12px 12px;padding:4px 14px 12px;margin:0}
+  .pcmts:not(:empty){padding-top:8px}
+  .pcmts::before{content:attr(data-n);display:block;font:700 20px var(--font);margin:8px 0 14px}
+  .pcmts:empty::before{display:none}
+  .pcmts .comments{padding:0!important}
+  .pside .group{padding:0 0 10px}
+  .pside .card{display:grid;grid-template-columns:168px minmax(0,1fr);gap:10px;padding:0;margin:0 0 10px;text-align:left}
+  .pside .card .thumb{border-radius:8px}
+  .pside .card .meta{padding:0!important}
+  .pside .card .meta .avatar{display:none}
+  .pside .card .title{font-size:14px;line-height:1.35;-webkit-line-clamp:2}
+  .pside .card .sub{font-size:12px;margin-top:4px}
+  @media (max-width:1099px){
+    #player{display:block}
+    .pmain{margin:0 auto;max-width:1100px}
+    .pside{width:auto;max-width:1100px;margin:16px auto 0}
+  }
   #chan>*,#cmts>*,#notifs>*{max-width:900px;margin-left:auto;margin-right:auto}
   .sheet{padding-top:8px}
   #edge{display:none}
@@ -554,6 +590,7 @@ select.pick{background:var(--raised);border:0;border-radius:8px;padding:6px 8px;
     <button class="icon-btn" id="pFs" data-act="cFull" aria-label="Schermo intero" hidden><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
     <a class="icon-btn" id="pExt" target="_blank" rel="noopener" aria-label="Apri nel browser"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>
   </div>
+  <div class="pmain" id="pMain">
   <div class="pwrap" id="pWrap">
     <div class="frame" id="pFrame"></div>
     <div id="safeProbe"></div>
@@ -575,6 +612,9 @@ select.pick{background:var(--raised);border:0;border-radius:8px;padding:6px 8px;
     </div>
   </div>
   <div class="pinfo" id="pInfo"></div>
+  <div class="pcmts" id="pCmts"></div>
+  </div>
+  <div class="pside" id="pSide"></div>
 </div>
 
 <div class="sheet" id="cmts" aria-hidden="true">
@@ -2058,6 +2098,7 @@ function doSearch(q, noFix){
   const y = ytTarget(q.match(URL_RE)?.[0] || "");            // un link di YouTube: apro direttamente il video o il canale
   if (y) { const i = $("#sIn"); if (i) i.value = ""; nextSrc = "link"; return openYtLink(y); }
   // tra virgolette = esattamente così (niente correzione); anche le virgolette "curve" della tastiera iPhone
+  if (isDesk()) closeSheets();
   if (tab !== "vSearch") go("vSearch");
   const qm = q.match(/^["“”«»'‘’](.+?)["“”«»'‘’]?$/);
   if (qm) { q = qm[1].trim(); noFix = true; if (!q) return; }
@@ -3483,12 +3524,11 @@ function openVideo(id, start){
   startPlayer(id, start);
   $("#pExt").href = "https://www.youtube.com/watch?v=" + encodeURIComponent(id);
   statsFor = "";
+  cPage = ""; cLoadedFor = ""; cFocusTid = ""; $("#cList").innerHTML = "";
   renderWatch();
   $("#cIn").placeholder = S.clientId ? "Aggiungi un commento…" : "Configura l'accesso Google per commentare";
   $("#cIn").disabled = $("#cForm button").disabled = !S.clientId;
   openSheet("#player");
-  cPage = ""; cLoadedFor = "";
-  $("#cList").innerHTML = "";
   myRating = (S.likedIds || []).includes(id) ? "like" : "none"; paintRating();   // dai Mi piace già noti, senza chiedere a YouTube
   rerender();
 }
@@ -3505,6 +3545,7 @@ function renderWatch(){
       <div class="d">${x.desc ? linkify(x.desc, true) : "Nessuna descrizione."}</div></div>
     <div class="vact">
       <img class="avatar" src="${esc(avatarOf(x.ch, x.chTitle))}" alt="" data-ch="${esc(x.ch)}">
+      <b class="vchn" data-ch="${esc(x.ch)}">${esc(x.chTitle)}</b>
       <button class="pill${isSub(x.ch) ? " on" : ""}" id="vSub" data-act="vsub">${isSub(x.ch) ? "Iscritto" : "Iscriviti"}</button>
       <span class="sp"></span>
       <button class="rbtn" id="rLike" data-act="like" aria-label="Mi piace">${ICON.like}</button>
@@ -3519,8 +3560,10 @@ function renderWatch(){
       <div class="h">Commenti<span id="cCount">${x.comments ? num(x.comments) : ""}</span></div>
       <div class="pv" id="cPrev"><div class="sub">Tocca per leggere i commenti</div></div>
     </button>
-    <div class="group">Video simili</div><div id="rel"></div>
+`;
+  $("#pSide").innerHTML = `<div class="group">Video simili</div><div id="rel"></div>
     <div style="padding:4px 0 12px"><button class="btn ghost" id="relMore" data-act="relSearch" style="font-size:13px;padding:8px 14px">Cerca altri video simili · 100 unità</button></div>`;
+  placeComments();
   renderRelated(); loadRelated(x);
   paintRating();
   loadChapters(x.id); paintMarks(); loadCommentPreview(x.id);
@@ -3655,7 +3698,7 @@ async function openThread(tid, cid){
   cLoadedFor = vid; cPage = ""; cFocusTid = tid;
   $("#cList").innerHTML = `<div id="cFocus"><div class="status">Carico la conversazione…</div></div><div class="group">Altri commenti</div><div id="cRest"><div class="status">Carico i commenti…</div></div>`;
   $("#cmTitle").textContent = "Commenti" + (current.comments ? " · " + num(current.comments) : "");
-  openSheet("#cmts");
+  if (isDesk()) { placeComments(); setTimeout(() => $("#pCmts").scrollIntoView({ block: "start" }), 0); } else openSheet("#cmts");
   loadComments(true);
   try {
     const [th, rp] = await Promise.all([
@@ -3671,8 +3714,20 @@ async function openThread(tid, cid){
     setTimeout(() => el?.scrollIntoView({ block: "center", behavior: "smooth" }), 150);
   } catch (e) { const f = $("#cFocus"); if (f) f.innerHTML = `<div class="status err">${esc(e.message || errMsg(e))}</div>`; }
 }
+/* su computer i commenti stanno sotto il video, come su YouTube; sul telefono in una pagina a parte */
+function placeComments(){
+  const box = document.querySelector("#cmts .comments, #pCmts .comments"); if (!box) return;
+  const inline = isDesk(), target = inline ? $("#pCmts") : $("#cmts");
+  if (box.parentElement !== target) target.appendChild(box);
+  if (inline && current) {
+    $("#pCmts").dataset.n = current.comments ? num(current.comments) + " commenti" : "Commenti";
+    if (cLoadedFor !== current.id && !cFocusTid) { cLoadedFor = current.id; cPage = ""; $("#cList").innerHTML = `<div class="status">Carico i commenti…</div>`; loadComments(true); }
+  }
+}
+addEventListener("resize", () => { if ($("#player").classList.contains("open")) placeComments(); });
 function openComments(){
   if (!current) return;
+  if (isDesk()) { placeComments(); return $("#pCmts").scrollIntoView({ behavior: "smooth", block: "start" }); }
   if (cLoadedFor !== current.id) { cLoadedFor = current.id; cPage = ""; $("#cList").innerHTML = `<div class="status">Carico i commenti…</div>`; loadComments(true); }
   $("#cmTitle").textContent = "Commenti" + (current.comments ? " · " + num(current.comments) : "");
   openSheet("#cmts");
@@ -3697,6 +3752,7 @@ async function refreshStats(id){
     if (tags.length > (current.tags || []).length) { current.tags = tags; renderRelated(); }
     const l = $("#vLikes"); if (l) l.textContent = current.likes ? num(current.likes) + " Mi piace" : "";
     const c = $("#cCount"); if (c) c.textContent = current.comments ? num(current.comments) : "";
+    $("#pCmts").dataset.n = current.comments ? num(current.comments) + " commenti" : "Commenti";
   } catch {}
 }
 
@@ -4917,7 +4973,7 @@ $("#nClose").onclick = () => closeSheet("#notifs");
 /* ---------- aggiornamenti automatici dell'app ----------
    GitHub Pages e Safari tengono in memoria la versione vecchia per qualche minuto:
    se version.json dice che ne esiste una più nuova, la scarico e ricarico la pagina. */
-const BUILD = "20261230110227";
+const BUILD = "20261230123551";
 async function checkUpdate(){
   try {
     const r = await fetch("version.json?t=" + Date.now(), { cache: "no-store" });
