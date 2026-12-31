@@ -3270,7 +3270,12 @@ function renderChanStats(){
     ${vids.length ? vids.map(o => statVRow(o.x, sub(o))).join("") : `<div class="status" style="padding:4px 16px">Nessun video di questo canale nella tua cronologia di YTG.</div>`}
     <div style="height:24px"></div>`;
 }
-function stopPlayer(){ savePos(); ypId = ""; try { yp?.destroy(); } catch {} yp = null; $("#pFrame").innerHTML = ""; if (document.documentElement.classList.contains("pfs")) safeFit(false); document.documentElement.classList.remove("full", "pfs"); $("#pFrame").removeAttribute("style"); }
+/* il lettore non si distrugge chiudendo il video: si ferma e resta pronto. Così sul telefono, dopo il primo video con l'audio,
+   anche i successivi partono con l'audio (iOS lo permette solo a un lettore che ha già suonato con un tuo tocco). */
+let ypReady = false, ypAudio = false;
+function stopPlayer(destroy){ savePos(); ypId = ""; $("#unmute")?.remove();
+  if (destroy || !ypReady) { try { yp?.destroy(); } catch {} yp = null; ypReady = false; $("#pFrame").innerHTML = ""; }
+  else { try { yp.stopVideo(); } catch { try { yp?.destroy(); } catch {} yp = null; ypReady = false; $("#pFrame").innerHTML = ""; } } if (document.documentElement.classList.contains("pfs")) safeFit(false); document.documentElement.classList.remove("full", "pfs"); $("#pFrame").removeAttribute("style"); }
 
 /* ---------- controlli del player ---------- */
 const CI = {
@@ -3329,30 +3334,46 @@ $("#cSeek").addEventListener("change", e => {
   seeking = false; ctlShow();
 });
 paintCtl();
+function mutedFallback(p){
+  try { p.mute(); p.playVideo(); } catch {}
+  if (!$("#unmute")) $("#pFrame").insertAdjacentHTML("beforeend", `<button id="unmute" data-act="unmute">🔈 Attiva audio</button>`);
+  paintCtl();
+}
+function watchAutoplay(p, id){
+  // se dopo qualche secondo il video non è partito (né sta caricando), il sistema ha bloccato l'audio: parte muto con il pulsante per attivarlo
+  setTimeout(() => {
+    if (yp !== p || current?.id !== id || ypId !== id) return;
+    let st; try { st = p.getPlayerState(); } catch { return; }
+    if (st === -1 || st === 5) mutedFallback(p);
+  }, 3500);
+}
 async function startPlayer(id, start){
-  stopPlayer();
-  $("#pFrame").innerHTML = `<div id="ytp"></div>`;
   ccOn = false; paintCC();
+  if (yp && ypReady) {                       // riuso il lettore già pronto
+    stopPlayer(); ypId = id;
+    try {
+      yp.loadVideoById({ videoId: id, startSeconds: start > 0 ? Math.floor(start) : 0 });
+      if (ypAudio || !yp.isMuted()) { yp.unMute(); yp.setVolume(100); }
+      watchAutoplay(yp, id); paintCtl(); return;
+    } catch { stopPlayer(true); }
+  } else stopPlayer(true);
+  $("#pFrame").innerHTML = `<div id="ytp"></div>`;
   const YT = await loadYTApi();
   if (current?.id !== id) return;
   ypId = id;
-  yp = new YT.Player("ytp", {
+  const p = yp = new YT.Player("ytp", {
     width: "100%", height: "100%", videoId: id, host: "https://www.youtube-nocookie.com",
     playerVars: { autoplay: 1, playsinline: 1, rel: 0, modestbranding: 1, controls: 1, fs: realFs() ? 0 : 1, iv_load_policy: 3, cc_load_policy: 0, ...(start > 0 ? { start: Math.floor(start) } : {}) },
     events: {
-      onStateChange: e => { paintCtl(); if (e.data === 2 || e.data === 0) { ctlShow(true); savePos(); if (inFull()) showX(true); } else if (e.data === 1) { ctlShow(); if (inFull() && $("#pWrap").classList.contains("fsshow")) showX(); } },
+      onStateChange: e => { if (e.data === 1) { try { if (!e.target.isMuted()) { ypAudio = true; $("#unmute")?.remove(); } } catch {} }
+        paintCtl(); if (e.data === 2 || e.data === 0) { ctlShow(true); savePos(); if (inFull()) showX(true); } else if (e.data === 1) { ctlShow(); if (inFull() && $("#pWrap").classList.contains("fsshow")) showX(); } },
+      onAutoplayBlocked: e => { if (yp === e.target) mutedFallback(e.target); },
       onReady: e => {
-        e.target.playVideo(); paintCtl();
+        ypReady = true;
+        if (ypId) { e.target.unMute(); e.target.playVideo(); } paintCtl();
         // i video partono senza sottotitoli (si attivano dal pulsante CC del lettore, solo per quel video)
         setTimeout(() => { try { if (yp === e.target) { e.target.setOption("captions", "track", {}); e.target.unloadModule("captions"); } } catch {} }, 1200);
-        setTimeout(() => {                         // se iOS ha bloccato l'audio, parte muto con pulsante per attivarlo
-          if (!yp || current?.id !== id) return;
-          const st = e.target.getPlayerState();
-          if (st !== 1 && st !== 3) {
-            e.target.mute(); e.target.playVideo();
-            $("#pFrame").insertAdjacentHTML("beforeend", `<button id="unmute" data-act="unmute">🔈 Attiva audio</button>`); paintCtl();
-          }
-        }, 1200);
+        watchAutoplay(e.target, id);
       }
     }
   });
@@ -5151,7 +5172,7 @@ $("#nClose").onclick = () => closeSheet("#notifs");
 /* ---------- aggiornamenti automatici dell'app ----------
    GitHub Pages e Safari tengono in memoria la versione vecchia per qualche minuto:
    se version.json dice che ne esiste una più nuova, la scarico e ricarico la pagina. */
-const BUILD = "20261231020119";
+const BUILD = "20261231020449";
 async function checkUpdate(){
   try {
     const r = await fetch("version.json?t=" + Date.now(), { cache: "no-store" });
