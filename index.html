@@ -555,17 +555,17 @@ select.pick{background:var(--raised);border:0;border-radius:8px;padding:6px 8px;
 /* ---------- telefono: aspetto come l'app di YouTube ---------- */
 @media (max-width:899px){
   /* barra in basso a pillola, staccata dal bordo, effetto vetro di iOS */
-  nav{position:fixed;left:22px;right:22px;bottom:max(calc(var(--bot) - 12px),10px);height:48px;padding:4px;gap:4px;border:0;border-radius:24px;
+  nav{position:fixed;left:22px;right:22px;bottom:max(calc(var(--bot) - 12px),10px);height:53px;padding:4px;gap:4px;border:0;border-radius:27px;
     background:color-mix(in srgb,var(--bg) 52%,transparent);-webkit-backdrop-filter:blur(22px) saturate(1.8);backdrop-filter:blur(22px) saturate(1.8);
     box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 22%,transparent),inset 0 0 0 1px color-mix(in srgb,var(--fg) 12%,transparent),0 10px 34px rgba(0,0,0,.32)}
-  nav button{height:40px;border-radius:20px;gap:0;font-size:9px;color:var(--fg);transition:background .2s}
-  nav button svg{width:19px;height:19px}
+  nav button{height:45px;border-radius:23px;gap:1px;font-size:10px;color:var(--fg);transition:background .2s}
+  nav button svg{width:21px;height:21px}
   /* la pillola grigia scorre sotto il tasto scelto */
-  #navInd{display:block;position:absolute;left:0;top:4px;height:40px;width:0;border-radius:20px;background:color-mix(in srgb,var(--fg) 13%,transparent);
+  #navInd{display:block;position:absolute;left:0;top:4px;height:45px;width:0;border-radius:23px;background:color-mix(in srgb,var(--fg) 13%,transparent);
     transition:transform .38s cubic-bezier(.3,1.25,.5,1),width .38s cubic-bezier(.3,1.25,.5,1);pointer-events:none}
   #navInd.still{transition:none}
   nav button{position:relative;z-index:1}
-  main{padding-bottom:calc(var(--bot) + 76px)}
+  main{padding-bottom:calc(var(--bot) + 82px)}
   .toast{bottom:calc(var(--bot) + 72px)}
   /* pagina del video: il player resta fermo in alto mentre sotto scorrono informazioni e video simili, come nell'app di YouTube;
      la fascia dell'ora e della batteria resta coperta e non ci passa sotto il video */
@@ -5172,7 +5172,7 @@ $("#nClose").onclick = () => closeSheet("#notifs");
 /* ---------- aggiornamenti automatici dell'app ----------
    GitHub Pages e Safari tengono in memoria la versione vecchia per qualche minuto:
    se version.json dice che ne esiste una più nuova, la scarico e ricarico la pagina. */
-const BUILD = "20261231021032";
+const BUILD = "20261231221826";
 async function checkUpdate(){
   try {
     const r = await fetch("version.json?t=" + Date.now(), { cache: "no-store" });
