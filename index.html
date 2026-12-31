@@ -424,6 +424,15 @@ select.pick{background:var(--raised);border:0;border-radius:8px;padding:6px 8px;
 .land #player.open .pwrap{position:fixed;left:0;top:0;width:var(--vw,100vw);height:var(--vh,100vh);overflow:hidden;background:#000}
 .land #player.open .frame{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;max-width:none;transform:none}
 #navInd{display:none}
+/* schede della ricerca: stessa pillola che scorre della barra in basso, senza vetro */
+.stabs{position:relative;display:grid;grid-template-columns:repeat(3,1fr);margin:10px 16px 2px;padding:4px;height:44px;border-radius:22px;background:var(--surface)}
+.stabs[hidden]{display:none}
+.stabs button{position:relative;z-index:1;border:0;background:none;color:var(--muted);font:500 14px var(--font);border-radius:18px}
+.stabs button[aria-current="true"]{color:var(--fg);font-weight:600}
+.stabInd{position:absolute;left:0;top:4px;height:36px;width:0;border-radius:18px;background:color-mix(in srgb,var(--fg) 13%,transparent);
+  transition:transform .38s cubic-bezier(.3,1.25,.5,1),width .38s cubic-bezier(.3,1.25,.5,1);pointer-events:none}
+.stabInd.still{transition:none}
+@media (min-width:900px){.stabs{max-width:420px}}
 #ptr{display:none!important;position:fixed;left:50%;top:calc(var(--top) + 58px);z-index:15;width:38px;height:38px;margin-left:-19px;border-radius:50%;
   background:var(--surface);box-shadow:0 2px 10px rgba(0,0,0,.3);display:grid;place-items:center;opacity:0;transform:translateY(-50px);pointer-events:none}
 #ptr svg{width:20px;height:20px;stroke:var(--accent);fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
@@ -2154,7 +2163,8 @@ function doSearch(q, noFix){
   vocabC = null;
   const hit = searchCached(searchQ, "") || searchCached(searchQ, "h:");
   searchCh = localChannels(searchQ);
-  if (S.key && !quotaOut()) { const qq = searchQ; searchChannels(qq).then(l => { if (searchQ === qq) { searchCh = pickChannels(qq, l); renderSearch(); } }).catch(() => {}); }
+  sPl = null; searchPls = null;
+  if (sType !== "video") loadSearchTab();
   if (hit) { searchRes = hit; searchYT = true; searchLocal = null; ensureAvatars(searchRes); return renderSearch(); }
   searchLocal = localSearch(searchQ); searchRes = null;
   if (S.key && !quotaOut()) return doSearchYT();
@@ -2185,18 +2195,98 @@ async function searchChannels(q){
   Object.keys(C).sort((a, b) => C[b].at - C[a].at).slice(30).forEach(x => delete C[x]);
   save(); return list;
 }
-function pickChannels(q, yt){
+/* ---------- schede della ricerca: Video · Canali · Playlist (canali e playlist si cercano solo quando apri la loro scheda) ---------- */
+let sType = "video", searchPls = null, sPl = null, sTabBusy = false;
+async function loadSearchTab(){
+  const qq = searchQ; if (!qq) return;
+  if (!S.key || quotaOut()) return renderSearch();
+  sTabBusy = true; renderSearch();
+  try {
+    if (sType === "ch") { const l = await searchChannels(qq); if (searchQ === qq) searchCh = pickChannels(qq, l, 10); }
+    if (sType === "pl" && !searchPls) { const l = await searchPlaylists(qq); if (searchQ === qq) searchPls = l; }
+  } catch (e) { toast(errMsg(e)); }
+  finally { sTabBusy = false; renderSearch(); }
+}
+async function searchPlaylists(q){
+  const C = S.plSearch || (S.plSearch = {}), k = normTxt(q).trim();
+  if (C[k] && Date.now() - C[k].at < 24 * 3600000) return C[k].list;
+  const j = await api("search", { part: "snippet", q, type: "playlist", maxResults: 20, regionCode: S.opt.region, ...(textLang(q) === "it" ? { relevanceLanguage: "it" } : {}) });
+  const items = (j.items || []).filter(i => i.id?.playlistId);
+  const ids = items.map(i => i.id.playlistId);
+  const st = ids.length ? await api("playlists", { part: "contentDetails", id: ids.join(",") }).catch(() => ({ items: [] })) : { items: [] };
+  const n = new Map((st.items || []).map(p => [p.id, +p.contentDetails?.itemCount || 0]));
+  const list = items.map(i => { const t = i.snippet.thumbnails || {};
+    return { id: i.id.playlistId, title: i.snippet.title, ch: i.snippet.channelId, chTitle: i.snippet.channelTitle, thumb: (t.high || t.medium || t.default || {}).url || "", n: n.get(i.id.playlistId) || 0 }; })
+    .filter(p => n.has(p.id) ? p.n > 0 : true);
+  C[k] = { at: Date.now(), list };
+  Object.keys(C).sort((a, b) => C[b].at - C[a].at).slice(20).forEach(x => delete C[x]);
+  save(); return list;
+}
+async function openSearchPlaylist(id, title){
+  sPl = { id, title, vids: null }; renderSearch(); toTop();
+  try {
+    const j = await api("playlistItems", { part: "snippet,contentDetails", playlistId: id, maxResults: 50 });
+    const vids = await withDetails((j.items || []).map(fromPlaylistItem).filter(Boolean), false);
+    if (sPl?.id === id) { sPl.vids = remember(vids); ensureAvatars(sPl.vids); }
+  } catch (e) { if (sPl?.id === id) sPl.err = errMsg(e); }
+  renderSearch();
+}
+function searchTabs(){
+  const v = $("#vSearch"); let t = $("#sTabs");
+  if (!t) {
+    t = document.createElement("div"); t.id = "sTabs"; t.className = "stabs";
+    t.innerHTML = `<i class="stabInd"></i><button data-stype="video">Video</button><button data-stype="ch">Canali</button><button data-stype="pl">Playlist</button>`;
+    v.prepend(t);
+    t.addEventListener("click", e => {
+      const b = e.target.closest("[data-stype]"); if (!b || b.dataset.stype === sType) return;
+      sType = b.dataset.stype; sPl = null; moveSTab(); toTop();
+      if (sType === "ch" && !searchCh.some(c => !c.sub && !c.net)) loadSearchTab();
+      else if (sType === "pl" && !searchPls) loadSearchTab();
+      else renderSearch();
+    });
+  }
+  return t;
+}
+function moveSTab(){
+  const t = $("#sTabs"); if (!t || t.hidden) return;
+  t.querySelectorAll("[data-stype]").forEach(b => b.setAttribute("aria-current", b.dataset.stype === sType));
+  const b = t.querySelector(`[data-stype="${sType}"]`), ind = t.querySelector(".stabInd");
+  if (!b.offsetWidth) return;
+  ind.classList.toggle("still", !ind.style.width);
+  ind.style.width = b.offsetWidth + "px"; ind.style.transform = `translateX(${b.offsetLeft}px)`;
+}
+addEventListener("resize", () => { $("#sTabs .stabInd")?.classList.add("still"); moveSTab(); });
+function tabHTML(){
+  const unit = !S.key || quotaOut() ? `<div class="help" style="padding:12px 16px">${quotaOut() ? "Unità finite per oggi: posso mostrarti solo i canali che già conosco." : "Serve la chiave API per cercare su YouTube."}</div>` : "";
+  if (sType === "ch") {
+    if (sTabBusy && !searchCh.length) return `<div class="empty"><p>Cerco i canali…</p></div>`;
+    return (searchCh.length ? channelRows(true) : `<div class="empty"><p>Nessun canale trovato per “${esc(searchQ)}”.</p></div>`) + unit;
+  }
+  if (sPl) {
+    const head = `<div style="padding:10px 16px 6px"><button class="more" data-act="splBack">‹ Tutte le playlist</button><div style="font:700 17px var(--serif);margin-top:6px">${esc(sPl.title)}</div></div>`;
+    if (sPl.err) return head + `<div class="status err" style="padding:8px 16px">${esc(sPl.err)}</div>`;
+    if (!sPl.vids) return head + `<div class="status" style="padding:8px 16px">Carico…</div>`;
+    return head + (sPl.vids.length ? sPl.vids.map(x => card(x, true)).join("") : `<div class="status" style="padding:8px 16px">Playlist vuota.</div>`);
+  }
+  if (sTabBusy && !searchPls) return `<div class="empty"><p>Cerco le playlist…</p></div>`;
+  if (!searchPls) return unit || `<div class="empty"><p>Nessuna playlist.</p></div>`;
+  return searchPls.length ? searchPls.map(p => `<button class="row" data-spl="${esc(p.id)}" data-plt="${esc(p.title)}"><div class="thumb"><img loading="lazy" src="${esc(p.thumb)}" alt="">
+      <span class="dur">${p.n ? p.n + " video" : "Playlist"}</span></div>
+      <div style="min-width:0"><div class="title">${esc(p.title)}</div><div class="sub">${esc(p.chTitle)} · Playlist</div></div></button>`).join("")
+    : `<div class="empty"><p>Nessuna playlist trovata per “${esc(searchQ)}”.</p></div>`;
+}
+function pickChannels(q, yt, max = 4){
   const ws = chWords(q), out = localChannels(q), have = new Set(out.map(c => c.id));
   const match = c => { const t = normTxt(c.title + " " + (c.handle || "")); return ws.filter(w => t.includes(w)).length >= Math.max(1, Math.ceil(ws.length / 2)); };
   (yt || []).forEach((c, i) => { if (!have.has(c.id) && (match(c) || (i === 0 && c.subs > 50000))) { out.push({ ...c, sub: isSub(c.id) }); have.add(c.id); } });
-  return out.slice(0, 4);
+  return out.slice(0, max);
 }
 function channelRows(){
   if (!searchCh.length) return "";
-  return `<div class="group">Canali</div>` + searchCh.map(c => `<button class="row" data-ch="${esc(c.id)}" style="align-items:center">
+  return searchCh.map(c => `<button class="row" data-ch="${esc(c.id)}" style="align-items:center">
       <div style="width:120px;flex:none;display:grid;place-items:center"><img src="${esc(c.thumb || avatarOf(c.id, c.title))}" alt="" style="width:64px;height:64px;border-radius:50%;object-fit:cover;background:var(--raised)"></div>
       <div style="min-width:0"><div class="title">${esc(c.title)}</div><div class="sub">${esc([c.handle, c.subs ? subs(c.subs) : "", c.n ? c.n.toLocaleString("it-IT") + " video" : ""].filter(Boolean).join(" · "))}</div>
-        ${c.sub || isSub(c.id) ? `<div class="sub" style="margin-top:2px">Iscritto ✓</div>` : c.net || S.net?.ch?.[c.id] ? `<div class="sub" style="margin-top:2px">Consigliato dai tuoi canali</div>` : ""}</div></button>`).join("") + `<div class="group">Video</div>`;
+        ${c.sub || isSub(c.id) ? `<div class="sub" style="margin-top:2px">Iscritto ✓</div>` : c.net || S.net?.ch?.[c.id] ? `<div class="sub" style="margin-top:2px">Consigliato dai tuoi canali</div>` : ""}</div></button>`).join("");
 }
 async function doSearchYT(){
   if (!S.key) { toast("Aggiungi prima la chiave API"); return go("vSettings"); }
@@ -2510,6 +2600,7 @@ function renderSearch(){
   const sFocus = window.sFocusPage();
   const v = $("#vSearch");
   if (!v.querySelector("#sRes")) v.innerHTML = `<div id="sRes"></div>`;
+  const tabs = searchTabs();
   const real = $("#sRes");
   // ridisegno solo se il contenuto è cambiato: scrivendo, le miniature non lampeggiano più
   const r = { set innerHTML(h){ if (real._h !== h) { real._h = h; real.innerHTML = h; } } };
@@ -2519,6 +2610,7 @@ function renderSearch(){
   const typed = sFocus ? ($("#sIn").value || "").trim() : "", sug = typed.length > 2 && S.opt.searchFix !== false && !/^["“”«»'‘’]/.test(typed) ? correctQuery(typed) : null;
   const sugRow = sug ? `<div class="hitem"><button class="hq" data-hq="${esc(sug)}" data-hqfix="1"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Forse cercavi: <b>${esc(sug)}</b></span></button></div>` : "";
   const live = typed && !searchBusy ? suggestHTML(typed) : "";
+  tabs.hidden = true;
   if ((sugRow || live) && !searchBusy) { r.innerHTML = paste + sugRow + live + hist; return; }
   if (hist && !searchBusy) { r.innerHTML = paste + hist; return; }
   if (!searchQ && !searchBusy) { r.innerHTML = paste + `<div class="empty"><p>Cerca su tutto YouTube (100 unità a ricerca; la stessa ricerca entro 24 ore è gratis).<br>Se incolli qui il link di un video, si apre direttamente.</p></div>`; return; }
@@ -2526,6 +2618,8 @@ function renderSearch(){
   // ricerca corretta: subito sotto la barra, la ricerca originale da toccare
   const origRow = sOrig ? `<div class="shist" style="padding:2px 0 4px;border-bottom:1px solid var(--line)"><div class="hitem"><button class="hq" data-act="searchOrig">${ICON_SEARCH}<span>Forse cercavi <b>${esc(sOrig)}</b></span></button></div></div>` : "";
   const real0 = r; const rr = { set innerHTML(h){ real0.innerHTML = origRow + h; } };
+  tabs.hidden = false; moveSTab();
+  if (sType !== "video") { rr.innerHTML = tabHTML(); return; }
   if (searchBusy) rr.innerHTML = `<div class="empty"><p>Cerco “${esc(searchQ)}” su YouTube…</p></div>`;
   else if (searchLocal && !searchRes) rr.innerHTML = (searchErr ? `<div class="status err" style="padding:12px 16px 0">Errore: ${esc(searchErr)}</div>` : "") + ytBtn + (searchLocal.length
       ? `<div class="group">Tra i video che YTG conosce già · 0 unità</div>` + searchLocal.map(card).join("")
@@ -2546,7 +2640,7 @@ function renderSearch(){
     const mine = sRange ? [] : mineForQuery(searchQ, searchRes), mineIds = new Set(mine.map(v => v.id));
     const mineHTML = mine.length ? `<div class="group">Dai tuoi canali e da quelli consigliati</div>` + mine.map(x => card(x, true)).join("") + `<div class="group">Tutti i risultati</div>` : "";
     good = good.filter(v => !mineIds.has(v.id));
-    rr.innerHTML = fixNote + searchToolbar() + channelRows() + mineHTML + (good.length ? good.map(x => card(x, true)).join("") : `<div class="status" style="padding:12px 16px">Nessun risultato pertinente${sRange ? " in questo periodo" : ""}.</div>`) + few
+    rr.innerHTML = fixNote + searchToolbar() + mineHTML + (good.length ? good.map(x => card(x, true)).join("") : `<div class="status" style="padding:12px 16px">Nessun risultato pertinente${sRange ? " in questo periodo" : ""}.</div>`) + few
       + (more ? tail : (weak.length ? `<div class="group">Meno pertinenti</div>` + weak.map(card).join("") : ""));
   }
   else rr.innerHTML = `<div class="empty"><p>Cerca su tutto YouTube (100 unità a ricerca; la stessa ricerca entro 24 ore è gratis).</p></div>`;
@@ -4737,6 +4831,9 @@ document.addEventListener("click", e => {
   if (mk) return openMark(mk.dataset.mark);
   const um = e.target.closest("[data-unmark]");
   if (um) { S.marks = S.marks.filter(m => markKey(m) !== um.dataset.unmark); (S.marksDel || (S.marksDel = {}))[um.dataset.unmark] = Date.now(); save(); syncSoon(); return renderMe(); }
+  const spl = e.target.closest("[data-spl]");
+  if (spl) return openSearchPlaylist(spl.dataset.spl, spl.dataset.plt);
+  if (e.target.closest('[data-act="splBack"]')) { sPl = null; renderSearch(); return toTop(); }
   const ss = e.target.closest("[data-ssort]");
   if (ss) { S.opt.sSort = ss.dataset.ssort; save(); renderSearch(); return toTop(); }
   const sr = e.target.closest("[data-srange]");
@@ -5054,7 +5151,7 @@ $("#nClose").onclick = () => closeSheet("#notifs");
 /* ---------- aggiornamenti automatici dell'app ----------
    GitHub Pages e Safari tengono in memoria la versione vecchia per qualche minuto:
    se version.json dice che ne esiste una più nuova, la scarico e ricarico la pagina. */
-const BUILD = "20261230211944";
+const BUILD = "20261231020119";
 async function checkUpdate(){
   try {
     const r = await fetch("version.json?t=" + Date.now(), { cache: "no-store" });
