@@ -573,7 +573,7 @@ select.pick{background:var(--raised);border:0;border-radius:8px;padding:6px 8px;
   :root:not(.pfs):not(.land):not(.full) #player.open::before{content:"";position:fixed;left:0;right:0;top:0;height:var(--top);background:var(--bg);z-index:4}
   :root:not(.pfs):not(.land):not(.full) #player .pwrap{position:sticky;top:52px;z-index:3;box-shadow:0 12px 0 var(--bg)}
   /* schede dei video in riquadri arrotondati */
-  .cwrap{background:color-mix(in srgb,var(--surface) 90%,var(--fg));border-radius:0 0 24px 24px;margin:0 0 14px;overflow:hidden}
+  .cwrap{background:color-mix(in srgb,var(--surface) 82%,var(--fg));border-radius:0 0 24px 24px;margin:0 0 14px;overflow:hidden}
   .cwrap>.card{padding:0 0 16px}
   .cwrap .meta{display:grid;grid-template-columns:40px minmax(0,1fr);grid-template-areas:"t t" "a s";column-gap:12px;row-gap:12px;padding:14px 18px 0}
   .cwrap .meta>div{display:contents}
@@ -5172,7 +5172,7 @@ $("#nClose").onclick = () => closeSheet("#notifs");
 /* ---------- aggiornamenti automatici dell'app ----------
    GitHub Pages e Safari tengono in memoria la versione vecchia per qualche minuto:
    se version.json dice che ne esiste una più nuova, la scarico e ricarico la pagina. */
-const BUILD = "20261231020628";
+const BUILD = "20261231020724";
 async function checkUpdate(){
   try {
     const r = await fetch("version.json?t=" + Date.now(), { cache: "no-store" });
