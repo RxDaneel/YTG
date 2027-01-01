@@ -69,6 +69,12 @@ body{display:flex;flex-direction:column;position:fixed;top:var(--appTop,0px);lef
 button,input,select,textarea{font:inherit;color:inherit}
 /* niente zoom: iPhone ingrandisce la pagina se un campo di testo ha caratteri sotto i 16px */
 html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+/* Difetto di iOS 26 nelle app dalla schermata Home (WebKit 301108): con la barra dell'ora trasparente, se il documento è più basso
+   dello schermo iOS dà alla pagina un'altezza ridotta della barra dell'ora e in fondo resta una fascia vuota.
+   Un documento alto almeno quanto lo schermo riceve l'altezza intera. */
+@media (display-mode: standalone), (display-mode: fullscreen){
+  html{height:100vh;min-height:min(100lvh, calc(100% + env(safe-area-inset-top, 0px)))}
+}
 input,select,textarea{font-size:16px!important}
 button{cursor:pointer}
 [hidden]{display:none!important}
@@ -5173,7 +5179,7 @@ $("#nClose").onclick = () => closeSheet("#notifs");
 /* ---------- aggiornamenti automatici dell'app ----------
    GitHub Pages e Safari tengono in memoria la versione vecchia per qualche minuto:
    se version.json dice che ne esiste una più nuova, la scarico e ricarico la pagina. */
-const BUILD = "20270101074529";
+const BUILD = "20270101074730";
 async function checkUpdate(){
   try {
     const r = await fetch("version.json?t=" + Date.now(), { cache: "no-store" });
