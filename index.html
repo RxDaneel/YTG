@@ -4812,21 +4812,7 @@ function moveNavInd(){
   ind.style.opacity = 1; ind.style.width = b.offsetWidth + "px"; ind.style.transform = `translateX(${b.offsetLeft}px)`;
 }
 addEventListener("resize", () => { $("#navInd")?.classList.add("still"); moveNavInd(); });
-/* Difetto di iOS nelle app dalla schermata Home: dopo che si apre la tastiera, la pagina resta più bassa dello schermo
-   (in fondo compare una fascia vuota) finché non chiudi l'app. Quando la tastiera si chiude, se l'altezza non è tornata,
-   nascondo e rimostro la pagina per un istante: iOS ricalcola l'altezza giusta. */
-let vpMax = innerHeight;
-function vpCheck(){
-  if (innerHeight > vpMax) vpMax = innerHeight;
-  if (document.activeElement?.matches?.("input,textarea,[contenteditable]")) return;
-  if (innerHeight >= vpMax - 4) return;
-  const m = $("main"), top = m?.scrollTop || 0, b = document.body;
-  b.style.display = "none"; void b.offsetHeight; b.style.display = "";
-  if (m) m.scrollTop = top;
-  setTimeout(() => { if (innerHeight > vpMax) vpMax = innerHeight; dispatchEvent(new Event("resize")); }, 60);
-}
-addEventListener("focusout", e => { if (e.target?.matches?.("input,textarea,[contenteditable]")) { setTimeout(vpCheck, 140); setTimeout(vpCheck, 600); } });
-document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(vpCheck, 300); });
+
 function go(t){
   stopPreview(); if (t !== "vSubs") GE = null;
   if (t === "vHome" && !S.opt.showHome) t = "vSubs";
@@ -5187,7 +5173,7 @@ $("#nClose").onclick = () => closeSheet("#notifs");
 /* ---------- aggiornamenti automatici dell'app ----------
    GitHub Pages e Safari tengono in memoria la versione vecchia per qualche minuto:
    se version.json dice che ne esiste una più nuova, la scarico e ricarico la pagina. */
-const BUILD = "20270101074050";
+const BUILD = "20270101074529";
 async function checkUpdate(){
   try {
     const r = await fetch("version.json?t=" + Date.now(), { cache: "no-store" });
